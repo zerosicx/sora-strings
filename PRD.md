@@ -37,7 +37,7 @@ Not disclosed (so everything here is our own invention): the tracking model, cal
 - Depth or Z use. Landmark Z is ignored.
 - Recording or exporting audio or video, sharing, accounts, any server, analytics or telemetry.
 - Microphone access (`audio: false` always).
-- MIDI or OSC output, multiple scales in the UI (C major pentatonic only, with the pitch range shown), and mobile-specific UX.
+- MIDI or OSC output, custom or user-defined scales and tunings, and mobile-specific UX.
 - AudioWorklet DSP. JS-rendered KS buffers are enough.
 - Running the hand landmarker in a Worker (see §8). v1 runs it on the main thread with throttling.
 
@@ -114,7 +114,7 @@ For each fingertip *f* with previous position `p0` and current `p1` (in aspect s
 ## 7. Pitch mapping
 
 - `rawMidi = 60 + 12·log2(L_ref / L)` with `L_ref = 0.6` aspect units.
-- Clamped to `[48, 84]`, then snapped to the nearest **C major pentatonic** note (C D E G A).
+- Clamped to a 3-octave window, `[48, 84]` by default, then snapped to the nearest note of the chosen scale. **C major pentatonic** (C D E G A) is the default; Major, Minor pentatonic and Chromatic are also available. An octave shift from −2 to +1 moves the window and middle C together (−1 → C2–C5, −2 → C1–C4).
 - Pitch is fixed when a string is committed and again when an edit is committed. While a draft or edit is in progress, the previewed pitch uses **hysteresis**: the shown note only changes once `|rawMidi − currentMidi| > 0.6` semitones.
 - String colour is based on pitch class (an original pastel palette).
 

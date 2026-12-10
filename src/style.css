@@ -79,3 +79,5 @@ details#more { display: block; }
 #sound-pill[hidden] { display: none; }
 @keyframes nudge { 50% { transform: translateX(-50%) translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { #sound-pill { animation: none; } }
+.range { align-self: center; font: 800 13px var(--font); color: var(--ink); min-width: 62px; text-align: center; }
+button:disabled { opacity: 0.4; cursor: default; }

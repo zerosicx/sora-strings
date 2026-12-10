@@ -34,12 +34,14 @@ Click **♪ Start instrument**. You can play straight away with the mouse or tra
 | Gesture | Effect |
 | --- | --- |
 | Pinch with **both** hands, pull apart | Stretches a new string between the pinches, with a live note preview |
-| Let go (either hand) | Leaves the string where it is. Its pitch comes from its length (shorter = higher, C major pentatonic) |
+| Let go (either hand) | Leaves the string where it is. Its pitch comes from its length (shorter = higher), snapped to the chosen scale |
 | Pinch **one** hand on a string's end | Grabs that end. Drag it and let go to re-tune. The other end stays fixed |
 | Sweep an open fingertip through a string | Plucks it. A fast sweep across several strings strums them in order |
 | Hands leave the frame | Any draft or edit is cancelled. Losing tracking never creates a string or plays a note |
 
 Mouse and keyboard: **Play** mode (drag across strings), **Draw** mode (drag to create, drag an end to move it; Shift-drag also draws while in Play mode), keys `1`–`9` pluck strings, `Z` undo, `X` clear, `M` mute, `Y` yassify, `R` reduced motion, `K` hand skeleton, `C` camera, `V` camera look, `Esc` cancel.
+
+**Scale and range** (toolbar `🎼` button or `S`, then `◀ ▶` or `[` `]`): choose **Pentatonic** (C D E G A, the default, where nothing clashes), **Major** (adds F and B), **Minor pent** or **Chromatic** (all 12 notes). Shift the 3-octave window from C3–C6 down to **C2–C5** or **C1–C4**, or up to C4–C7. Existing strings re-tune in place. Low notes get a small level boost, but laptop speakers can barely reproduce C1–C2, so use headphones for those.
 
 **Camera look** (toolbar button or `V`): **👾 Pixel** draws you as a dithered pixel-art spirit (the default). **✨ Smooth** shows the real, unpixelated camera image with a soft pastel grade, cut out by the person mask and lit with a glowing rim. **📷 Plain** shows the camera feed as-is, with no mask.
 

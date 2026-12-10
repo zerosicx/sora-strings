@@ -297,7 +297,7 @@ export class GestureEngine {
         const [h1, h2] = pinched;
         if (dist(toAspect(h1.pinch, this.instrument.aspect), toAspect(h2.pinch, this.instrument.aspect)) >= this.opts.minDraftStart) {
           const l = this.instrument.lengthOf(h1.pinch, h2.pinch);
-          this.state = { kind: 'draft', handA: h1.id, handB: h2.id, a: h1.pinch, b: h2.pinch, midi: hysteresisMidi(l, null), history: [[h1.pinch, h2.pinch]] };
+          this.state = { kind: 'draft', handA: h1.id, handB: h2.id, a: h1.pinch, b: h2.pinch, midi: hysteresisMidi(l, null, this.instrument.pitch), history: [[h1.pinch, h2.pinch]] };
           events.push({ type: 'draft-start', t });
         }
         return;
@@ -326,7 +326,7 @@ export class GestureEngine {
         s.b = hB.pinch;
         s.history.push([s.a, s.b]);
         if (s.history.length > 4) s.history.shift();
-        s.midi = hysteresisMidi(this.instrument.lengthOf(s.a, s.b), s.midi);
+        s.midi = hysteresisMidi(this.instrument.lengthOf(s.a, s.b), s.midi, this.instrument.pitch);
         return;
       }
       // Deliberate release by either hand commits once, from the pre-release positions.
@@ -348,7 +348,7 @@ export class GestureEngine {
       if (h.pinched) {
         this.instrument.setEndpoint(s.stringId, s.which, h.pinch, false);
         const str = this.instrument.get(s.stringId);
-        if (str) s.midi = hysteresisMidi(this.instrument.lengthOf(str.a, str.b), s.midi);
+        if (str) s.midi = hysteresisMidi(this.instrument.lengthOf(str.a, str.b), s.midi, this.instrument.pitch);
         return;
       }
       const p = this.preRelease(h);

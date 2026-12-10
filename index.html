@@ -35,6 +35,12 @@
         <button id="btn-play" aria-pressed="true" title="Play mode: drag across strings (P)">♪ Play</button>
         <button id="btn-draw" aria-pressed="false" title="Draw mode: drag to make a string, drag an end to move it (D)">✎ Draw</button>
       </div>
+      <div class="seg" role="group" aria-label="Scale and range">
+        <button id="btn-scale" title="Scale: pentatonic / major / minor / chromatic (S)">🎼 Pentatonic</button>
+        <button id="btn-oct-down" aria-label="Octave down" title="Octave down ([)">◀</button>
+        <span id="range-label" class="range" aria-live="polite">C3–C6</span>
+        <button id="btn-oct-up" aria-label="Octave up" title="Octave up (])">▶</button>
+      </div>
       <button id="btn-undo" title="Undo last string (Z)">↶ Undo</button>
       <button id="btn-clear" title="Clear all strings (X)">✕ Clear</button>
       <button id="btn-mute" aria-pressed="false" title="Mute (M)">🔊</button>
@@ -45,7 +51,7 @@
           <label><input type="checkbox" id="opt-motion" /> Reduced motion (R)</label>
           <label><input type="checkbox" id="opt-skeleton" /> Hand skeleton (K)</label>
           <label><input type="checkbox" id="opt-mirror" checked /> Mirror</label>
-          <p class="fine">Keys 1–9 pluck strings · V camera look · Shift-drag draws in Play mode · Esc cancels</p>
+          <p class="fine">Keys 1–9 pluck strings · V camera look · S scale · [ ] octave · Shift-drag draws in Play mode · Esc cancels</p>
         </div>
       </details>
     </nav>

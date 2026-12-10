@@ -76,8 +76,23 @@ export class AudioEngine {
     if (this.ctx.state !== 'running') await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 250))]);
   }
 
+  private prewarmQueue: number[] = [];
   private prewarm(): void {
-    for (let m = 48; m <= 84; m++) if ([0, 2, 4, 7, 9].includes(m % 12)) this.bufferFor(m);
+    if (!this.prewarmQueue.length) this.prewarmQueue = this.wanted.filter((m) => !this.cache.has(m));
+    // Render a few notes per idle slice so switching scale/octave never stalls a frame.
+    const step = () => {
+      for (let k = 0; k < 3 && this.prewarmQueue.length; k++) this.bufferFor(this.prewarmQueue.shift()!);
+      if (this.prewarmQueue.length) setTimeout(step, 16);
+    };
+    step();
+  }
+
+  private wanted: number[] = [48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84];
+  /** Tell the engine which notes are playable now (scale/octave change) so it can pre-render them. */
+  setPlayable(midis: number[]): void {
+    this.wanted = midis;
+    this.prewarmQueue = midis.filter((m) => !this.cache.has(m));
+    if (this.ctx) this.prewarm();
   }
 
   set muted(v: boolean) {
@@ -116,7 +131,7 @@ export class AudioEngine {
     const ctx = this.ctx!;
     const f = midiToHz(midi);
     // Low notes ring longer.
-    const t60 = 3.2 - ((midi - 48) / 36) * 2.0;
+    const t60 = Math.max(0.9, Math.min(4.2, 3.2 - ((midi - 48) / 36) * 2.0));
     const data = renderKS(f, ctx.sampleRate, { seconds: t60 * 0.9 + 0.2, brightness: 0.75, t60, pluckPos: 0.18, seed: midi * 31 + 5 });
     b = ctx.createBuffer(1, data.length, ctx.sampleRate);
     b.copyToChannel(data, 0);
@@ -174,9 +189,11 @@ export class AudioEngine {
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 900 + e.brightness * e.brightness * 9000;
+    // Laptop speakers barely reproduce < 100 Hz: give low notes a little extra level.
+    const lowBoost = e.midi < 48 ? 1 + (48 - e.midi) * 0.035 : 1;
     lp.Q.value = 0.5;
     const g = ctx.createGain();
-    g.gain.value = 0.18 + e.velocity * 0.55;
+    g.gain.value = (0.18 + e.velocity * 0.55) * lowBoost;
     src.connect(lp).connect(g).connect(this.bus);
     src.start(when);
     const end = when + buf.duration;

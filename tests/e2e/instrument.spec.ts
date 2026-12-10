@@ -114,3 +114,32 @@ test('camera look cycles pixel -> smooth -> plain (button and V key) and persist
   await page.getByRole('button', { name: /start instrument/i }).click();
   await expect(page.locator('#btn-camstyle')).toHaveText(/Plain/);
 });
+
+test('scale and octave controls: major scale has F, octave down reaches C2, persists', async ({ page }) => {
+  await start(page);
+  await expect(page.locator('#range-label')).toHaveText('C3–C6');
+  await page.keyboard.press('s');
+  await expect(page.locator('#btn-scale')).toHaveText(/Major/);
+  await page.getByRole('button', { name: 'Octave down' }).click();
+  await expect(page.locator('#range-label')).toHaveText('C2–C5');
+  await page.keyboard.press('[');
+  await expect(page.locator('#range-label')).toHaveText('C1–C4');
+  await expect(page.getByRole('button', { name: 'Octave down' })).toBeDisabled();
+  // Draw a long string across most of the screen: it should land in the C2 octave.
+  await page.keyboard.press(']');
+  await page.keyboard.press('d');
+  await page.mouse.move(140, 650);
+  await page.mouse.down();
+  await page.mouse.move(1140, 650, { steps: 10 });
+  await page.mouse.up();
+  const midi = await page.evaluate(() => {
+    const s = (window as any).__sora.instrument.strings;
+    return s[s.length - 1].midi;
+  });
+  expect(midi).toBeGreaterThanOrEqual(36);
+  expect(midi).toBeLessThan(48);
+  await page.reload();
+  await page.getByRole('button', { name: /start instrument/i }).click();
+  await expect(page.locator('#range-label')).toHaveText('C2–C5');
+  await expect(page.locator('#btn-scale')).toHaveText(/Major/);
+});

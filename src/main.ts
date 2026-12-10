@@ -2,7 +2,7 @@ import { AudioEngine } from './audio/engine';
 import { Camera } from './camera';
 import { type Vec2, dist } from './core/geometry';
 import { Instrument, type PluckEvent } from './core/instrument';
-import { hysteresisMidi } from './core/pitch';
+import { OCTAVE_MAX, OCTAVE_MIN, SCALES, SCALE_ORDER, type ScaleName, hysteresisMidi, midiName, rangeFor } from './core/pitch';
 import { VIRTUAL_SOURCE, ViewTransform } from './core/transform';
 import { ALL_FIXTURES, type Fixture } from './fixtures/synthetic';
 import { GestureEngine, type GestureEvent, type HandFrame } from './input/gestures';
@@ -25,7 +25,7 @@ const PREFS_KEY = 'sora-strings:prefs';
 const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const saved = (() => {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings & { mirror: boolean; rawCam: boolean }>;
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings & { mirror: boolean; rawCam: boolean; scale: ScaleName; octave: number }>;
   } catch {
     return {};
   }
@@ -38,11 +38,16 @@ const settings: Settings = {
   muted: saved.muted ?? false,
 };
 let mirror = saved.mirror ?? true;
-const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify({ ...settings, mirror }));
+const pitchPref = {
+  scale: (SCALE_ORDER.includes(saved.scale as ScaleName) ? saved.scale : 'pentatonic') as ScaleName,
+  octave: Math.max(OCTAVE_MIN, Math.min(OCTAVE_MAX, Math.round(Number(saved.octave ?? 0)) || 0)),
+};
+const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify({ ...settings, mirror, ...instrument.pitch }));
 
 let transform = new ViewTransform({ ...VIRTUAL_SOURCE, dstW: window.innerWidth, dstH: window.innerHeight, mirror, fit: 'cover' });
 const instrument = new Instrument(transform.aspect);
 const gestures = new GestureEngine(instrument);
+instrument.setPitch(pitchPref);
 let mode: 'play' | 'draw' = 'play';
 let pointerDraft: { a: Vec2; b: Vec2; midi: number } | null = null;
 let pointerEdit: { id: number; which: 'a' | 'b'; original: Vec2; midi: number } | null = null;
@@ -237,7 +242,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (best) {
       const s = instrument.get(best.id)!;
       pointerEdit = { id: best.id, which: best.which, original: { ...s[best.which] }, midi: s.midi };
-    } else pointerDraft = { a: p, b: p, midi: hysteresisMidi(0.001, null) };
+    } else pointerDraft = { a: p, b: p, midi: hysteresisMidi(0.001, null, instrument.pitch) };
   } else {
     instrument.dropFinger('ptr');
     handlePlucks(instrument.updateFingers([{ fingerId: 'ptr', p }], e.timeStamp, Infinity));
@@ -249,7 +254,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!pointerDown) return;
   if (pointerDraft) {
     pointerDraft.b = toImg(e);
-    pointerDraft.midi = hysteresisMidi(instrument.lengthOf(pointerDraft.a, pointerDraft.b), pointerDraft.midi);
+    pointerDraft.midi = hysteresisMidi(instrument.lengthOf(pointerDraft.a, pointerDraft.b), pointerDraft.midi, instrument.pitch);
   } else if (pointerEdit) {
     instrument.setEndpoint(pointerEdit.id, pointerEdit.which, toImg(e), false);
   } else if (!drawThisDrag) {
@@ -323,6 +328,9 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'r') toggleSetting('reducedMotion');
   else if (k === 'k') toggleSetting('skeleton');
   else if (k === 'v') cycleCamStyle();
+  else if (k === 's') cycleScale();
+  else if (k === '[' || k === '-') shiftOctave(-1);
+  else if (k === ']' || k === '=') shiftOctave(1);
   else if (k === 'c') (camera.status === 'on' ? stopCamera() : startCamera());
   else if (k === 'escape') {
     pointerDraft = null;
@@ -371,6 +379,35 @@ function cycleCamStyle(): void {
   syncButtons();
   renderer.say(CAM_SAY[settings.camStyle]);
 }
+const SCALE_SHORT: Record<ScaleName, string> = { pentatonic: 'Pentatonic', major: 'Major', minor: 'Minor pent', chromatic: 'Chromatic' };
+function playableNotes(): number[] {
+  const { lo, hi } = rangeFor(instrument.pitch);
+  const pcs = SCALES[instrument.pitch.scale].pcs;
+  const out: number[] = [];
+  for (let m = lo; m <= hi; m++) if (pcs.includes(m % 12)) out.push(m);
+  return out;
+}
+function rangeLabel(): string {
+  const { lo, hi } = rangeFor(instrument.pitch);
+  return `${midiName(lo)}–${midiName(hi)}`;
+}
+function pitchChanged(msg: string): void {
+  audio.setPlayable(playableNotes());
+  savePrefs();
+  syncButtons();
+  renderer.say(msg);
+}
+function cycleScale(): void {
+  const next = SCALE_ORDER[(SCALE_ORDER.indexOf(instrument.pitch.scale) + 1) % SCALE_ORDER.length];
+  instrument.setPitch({ scale: next });
+  pitchChanged(next === 'major' ? 'C major — F and B are back ♪' : next === 'chromatic' ? 'every note, all 12 ✧' : `${SCALES[next].label} ♪`);
+}
+function shiftOctave(d: number): void {
+  const o = Math.max(OCTAVE_MIN, Math.min(OCTAVE_MAX, instrument.pitch.octave + d));
+  if (o === instrument.pitch.octave) return renderer.say(d < 0 ? "that's as low as I go~" : "that's as high as I go~");
+  instrument.setPitch({ octave: o });
+  pitchChanged(`range ${rangeLabel()} ${d < 0 ? '↓ deep' : '↑ bright'}`);
+}
 function toggleSetting(k: 'reducedMotion' | 'skeleton'): void {
   settings[k] = !settings[k];
   savePrefs();
@@ -387,6 +424,11 @@ function syncButtons(): void {
   $('btn-cam').classList.toggle('on', camera.status === 'on');
   ($('opt-motion') as HTMLInputElement).checked = settings.reducedMotion;
   ($('opt-skeleton') as HTMLInputElement).checked = settings.skeleton;
+  $('btn-scale').textContent = `🎼 ${SCALE_SHORT[instrument.pitch.scale]}`;
+  $('btn-scale').setAttribute('aria-label', `Scale: ${SCALES[instrument.pitch.scale].label}. Click to change.`);
+  $('range-label').textContent = rangeLabel();
+  ($('btn-oct-down') as HTMLButtonElement).disabled = instrument.pitch.octave <= OCTAVE_MIN;
+  ($('btn-oct-up') as HTMLButtonElement).disabled = instrument.pitch.octave >= OCTAVE_MAX;
   $('btn-camstyle').textContent = CAM_LABEL[settings.camStyle];
   $('btn-camstyle').setAttribute('aria-label', `Camera look: ${settings.camStyle}. Click to change.`);
   ($('opt-mirror') as HTMLInputElement).checked = mirror;
@@ -406,6 +448,7 @@ async function begin(): Promise<void> {
   }
   audio.muted = settings.muted;
   audio.yassify = settings.yassify;
+  audio.setPlayable(playableNotes());
   syncSoundPill();
   renderer.say('hi hi! drag across my strings ♪');
 }
@@ -438,6 +481,9 @@ $('btn-yass').addEventListener('click', toggleYass);
 $('opt-motion').addEventListener('change', () => toggleSetting('reducedMotion'));
 $('opt-skeleton').addEventListener('change', () => toggleSetting('skeleton'));
 $('btn-camstyle').addEventListener('click', cycleCamStyle);
+$('btn-scale').addEventListener('click', cycleScale);
+$('btn-oct-down').addEventListener('click', () => shiftOctave(-1));
+$('btn-oct-up').addEventListener('click', () => shiftOctave(1));
 $('opt-mirror').addEventListener('change', () => {
   mirror = !mirror;
   savePrefs();
@@ -511,6 +557,7 @@ window.__sora = {
       strings: instrument.strings.length,
       presence: presenceState,
       camStyle: settings.camStyle,
+      pitch: { ...instrument.pitch, range: rangeLabel() },
       personCoverage: +(segmenter.mask?.coverage ?? 0).toFixed(3),
       gesture: gestures.state.kind,
       hands: lastGesture?.hands.length ?? 0,

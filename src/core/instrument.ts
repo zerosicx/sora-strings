@@ -7,7 +7,7 @@ import {
   signedLineDistance,
   toAspect,
 } from './geometry';
-import { colourForMidi, midiForLength } from './pitch';
+import { DEFAULT_PITCH, type PitchConfig, colourForMidi, midiForLength } from './pitch';
 
 export interface StringModel {
   id: number;
@@ -80,6 +80,8 @@ export class Instrument {
   readonly opts: InstrumentOptions;
   strings: StringModel[] = [];
   aspect: number;
+  /** Scale + octave window used for every string's pitch. */
+  pitch: PitchConfig = { ...DEFAULT_PITCH };
   private nextStringId = 1;
   private nextEventId = 1;
   private fingers = new Map<string, FingerState>();
@@ -87,6 +89,12 @@ export class Instrument {
   constructor(aspect = 16 / 9, opts: Partial<InstrumentOptions> = {}) {
     this.aspect = aspect;
     this.opts = { ...DEFAULT_INSTRUMENT, ...opts };
+  }
+
+  /** Change scale / octave: every string is re-tuned in place (positions untouched). */
+  setPitch(cfg: Partial<PitchConfig>): void {
+    this.pitch = { ...this.pitch, ...cfg };
+    for (const s of this.strings) this.repitch(s);
   }
 
   setAspect(aspect: number): void {
@@ -105,7 +113,7 @@ export class Instrument {
   addString(a: Vec2, b: Vec2, now = 0): StringModel | null {
     const l = this.lengthOf(a, b);
     if (!(l >= this.opts.minLength)) return null;
-    const midi = midiForLength(l);
+    const midi = midiForLength(l, this.pitch);
     const s: StringModel = { id: this.nextStringId++, a: { ...a }, b: { ...b }, midi, colour: colourForMidi(midi), createdAt: now };
     this.strings.push(s);
     while (this.strings.length > this.opts.maxStrings) this.strings.shift();
@@ -127,7 +135,7 @@ export class Instrument {
   }
 
   repitch(s: StringModel): void {
-    s.midi = midiForLength(this.lengthOf(s.a, s.b));
+    s.midi = midiForLength(this.lengthOf(s.a, s.b), this.pitch);
     s.colour = colourForMidi(s.midi);
   }
 
