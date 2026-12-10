@@ -7,11 +7,15 @@ import type { Presence } from '../presence';
 import type { PersonMask } from '../tracking/segmenter';
 import { ParticlePool, drawParticles } from './particles';
 
+export type CamStyle = 'pixel' | 'smooth' | 'plain';
+export const CAM_STYLES: CamStyle[] = ['pixel', 'smooth', 'plain'];
+
 export interface Settings {
   reducedMotion: boolean;
   yassify: boolean;
   skeleton: boolean;
-  rawCam: boolean;
+  /** How the performer is drawn: pixel-art spirit, smooth (unpixelated) cut-out, or the plain camera. */
+  camStyle: CamStyle;
   muted: boolean;
 }
 
@@ -274,9 +278,14 @@ export class Renderer {
       ctx.translate(fr.x + fr.w, fr.y);
       ctx.scale(-1, 1);
     } else ctx.translate(fr.x, fr.y);
-    if (v.settings.rawCam) {
+    if (v.settings.camStyle === 'plain') {
       ctx.globalAlpha = 0.92;
       ctx.drawImage(vid, 0, 0, fr.w, fr.h);
+      ctx.restore();
+      return;
+    }
+    if (v.settings.camStyle === 'smooth') {
+      this.drawSmoothCamera(ctx, vid, v, fr);
       ctx.restore();
       return;
     }
@@ -337,6 +346,79 @@ export class Renderer {
       ctx.drawImage(this.camSmall, 0, 0, fr.w, fr.h);
     }
     ctx.restore();
+  }
+
+  private camFull = document.createElement('canvas');
+  private camFullCtx = this.camFull.getContext('2d')!;
+  private maskCanvas = document.createElement('canvas');
+  private maskCtx = this.maskCanvas.getContext('2d')!;
+  private rimCanvas = document.createElement('canvas');
+  private rimCtx = this.rimCanvas.getContext('2d')!;
+  private maskT = -1;
+
+  /** Smooth style: the real (unpixelated) camera image, softly graded and cut out by the person mask. */
+  private drawSmoothCamera(ctx: CanvasRenderingContext2D, vid: HTMLVideoElement, v: ViewState, fr: { w: number; h: number }): void {
+    const W = Math.min(960, vid.videoWidth);
+    const H = Math.round((W * vid.videoHeight) / vid.videoWidth);
+    for (const c of [this.camFull, this.rimCanvas]) if (c.width !== W || c.height !== H) {
+      c.width = W;
+      c.height = H;
+    }
+    const m = v.mask;
+    if (m && m.t !== this.maskT) {
+      // Person mask -> soft alpha image (refreshed only when the segmenter produces a new mask).
+      if (this.maskCanvas.width !== m.w || this.maskCanvas.height !== m.h) {
+        this.maskCanvas.width = m.w;
+        this.maskCanvas.height = m.h;
+      }
+      const img = this.maskCtx.createImageData(m.w, m.h);
+      for (let i = 0; i < m.data.length; i++) {
+        const a = Math.max(0, Math.min(1, (m.data[i] - 0.3) / 0.4));
+        img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+        img.data[i * 4 + 3] = Math.round(a * 255);
+      }
+      this.maskCtx.putImageData(img, 0, 0);
+      this.maskT = m.t;
+    }
+    const f = this.camFullCtx;
+    f.globalCompositeOperation = 'source-over';
+    f.globalAlpha = 1;
+    f.imageSmoothingEnabled = true;
+    f.drawImage(vid, 0, 0, W, H);
+    // Gentle anime grade: pastel soft-light tint and a lifted, dreamy haze.
+    f.globalCompositeOperation = 'soft-light';
+    f.globalAlpha = 0.45;
+    f.fillStyle = v.settings.yassify ? '#ff9ed8' : '#b8a2ff';
+    f.fillRect(0, 0, W, H);
+    f.globalCompositeOperation = 'screen';
+    f.globalAlpha = 0.08;
+    f.fillStyle = '#ffe9f6';
+    f.fillRect(0, 0, W, H);
+    f.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true;
+    if (m) {
+      f.globalCompositeOperation = 'destination-in';
+      f.drawImage(this.maskCanvas, 0, 0, W, H);
+      f.globalCompositeOperation = 'source-over';
+      // Rim glow: the silhouette in a light colour, blurred, behind the person.
+      const r = this.rimCtx;
+      r.globalCompositeOperation = 'source-over';
+      r.clearRect(0, 0, W, H);
+      r.drawImage(this.maskCanvas, 0, 0, W, H);
+      r.globalCompositeOperation = 'source-in';
+      r.fillStyle = v.settings.yassify ? '#ffd68a' : '#8cf0ff';
+      r.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 0.55 * this.wake;
+      ctx.filter = 'blur(12px)';
+      ctx.drawImage(this.rimCanvas, 0, 0, fr.w, fr.h);
+      ctx.filter = 'none';
+      ctx.globalAlpha = 0.3 + 0.65 * this.wake;
+      ctx.drawImage(this.camFull, 0, 0, fr.w, fr.h);
+    } else {
+      // No mask yet: a translucent graded camera so the performer still sees themselves.
+      ctx.globalAlpha = 0.25 + 0.45 * this.wake;
+      ctx.drawImage(this.camFull, 0, 0, fr.w, fr.h);
+    }
   }
 
   private drawPetals(ctx: CanvasRenderingContext2D, dt: number, v: ViewState): void {

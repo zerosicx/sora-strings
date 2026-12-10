@@ -39,7 +39,9 @@ Click **♪ Start instrument**. You can play straight away with the mouse or tra
 | Sweep an open fingertip through a string | Plucks it. A fast sweep across several strings strums them in order |
 | Hands leave the frame | Any draft or edit is cancelled. Losing tracking never creates a string or plays a note |
 
-Mouse and keyboard: **Play** mode (drag across strings), **Draw** mode (drag to create, drag an end to move it; Shift-drag also draws while in Play mode), keys `1`–`9` pluck strings, `Z` undo, `X` clear, `M` mute, `Y` yassify, `R` reduced motion, `K` hand skeleton, `C` camera, `Esc` cancel.
+Mouse and keyboard: **Play** mode (drag across strings), **Draw** mode (drag to create, drag an end to move it; Shift-drag also draws while in Play mode), keys `1`–`9` pluck strings, `Z` undo, `X` clear, `M` mute, `Y` yassify, `R` reduced motion, `K` hand skeleton, `C` camera, `V` camera look, `Esc` cancel.
+
+**Camera look** (toolbar button or `V`): **👾 Pixel** draws you as a dithered pixel-art spirit (the default). **✨ Smooth** shows the real, unpixelated camera image with a soft pastel grade, cut out by the person mask and lit with a glowing rim. **📷 Plain** shows the camera feed as-is, with no mask.
 
 ## How it works
 

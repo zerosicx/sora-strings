@@ -7,7 +7,7 @@ import { VIRTUAL_SOURCE, ViewTransform } from './core/transform';
 import { ALL_FIXTURES, type Fixture } from './fixtures/synthetic';
 import { GestureEngine, type GestureEvent, type HandFrame } from './input/gestures';
 import { type Presence, PresenceDetector } from './presence';
-import { Renderer, type Settings, type ViewState } from './render/scene';
+import { CAM_STYLES, type CamStyle, Renderer, type Settings, type ViewState } from './render/scene';
 import { HandTracker } from './tracking/handTracker';
 import { Segmenter } from './tracking/segmenter';
 
@@ -25,7 +25,7 @@ const PREFS_KEY = 'sora-strings:prefs';
 const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const saved = (() => {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings & { mirror: boolean }>;
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings & { mirror: boolean; rawCam: boolean }>;
   } catch {
     return {};
   }
@@ -34,7 +34,7 @@ const settings: Settings = {
   reducedMotion: saved.reducedMotion ?? prefersReduced,
   yassify: saved.yassify ?? false,
   skeleton: saved.skeleton ?? false,
-  rawCam: saved.rawCam ?? false,
+  camStyle: CAM_STYLES.includes(saved.camStyle as CamStyle) ? (saved.camStyle as CamStyle) : saved.rawCam ? 'plain' : 'pixel',
   muted: saved.muted ?? false,
 };
 let mirror = saved.mirror ?? true;
@@ -155,7 +155,7 @@ function onCameraFrame(now: number): void {
   // The person mask is cheap (~250 KB model) but optional: run it on alternate frames, and skip it
   // entirely when hand inference is already slow on this device.
   const avgInfer = tracker.inferMs.length ? tracker.inferMs[tracker.inferMs.length - 1] : 0;
-  if (segmenter.ready && !settings.rawCam && presenceTick % 2 === 1 && (avgInfer < 25 || debug.forceSegment)) segmenter.run(camera.video, now);
+  if (segmenter.ready && settings.camStyle !== 'plain' && presenceTick % 2 === 1 && (avgInfer < 25 || debug.forceSegment)) segmenter.run(camera.video, now);
   if (frame) {
     lastGesture = gestures.process(frame);
     handleGestureEvents(lastGesture.events);
@@ -322,6 +322,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'y') toggleYass();
   else if (k === 'r') toggleSetting('reducedMotion');
   else if (k === 'k') toggleSetting('skeleton');
+  else if (k === 'v') cycleCamStyle();
   else if (k === 'c') (camera.status === 'on' ? stopCamera() : startCamera());
   else if (k === 'escape') {
     pointerDraft = null;
@@ -362,7 +363,15 @@ function toggleYass(): void {
   syncButtons();
   renderer.say(settings.yassify ? 'yasss we are SERVING ✧💅' : 'back to cozy mode ☁︎');
 }
-function toggleSetting(k: 'reducedMotion' | 'skeleton' | 'rawCam'): void {
+const CAM_LABEL: Record<CamStyle, string> = { pixel: '👾 Pixel', smooth: '✨ Smooth', plain: '📷 Plain' };
+const CAM_SAY: Record<CamStyle, string> = { pixel: 'pixel spirit mode ✧', smooth: 'smooth & dreamy ✨', plain: 'plain camera, no filter ☁︎' };
+function cycleCamStyle(): void {
+  settings.camStyle = CAM_STYLES[(CAM_STYLES.indexOf(settings.camStyle) + 1) % CAM_STYLES.length];
+  savePrefs();
+  syncButtons();
+  renderer.say(CAM_SAY[settings.camStyle]);
+}
+function toggleSetting(k: 'reducedMotion' | 'skeleton'): void {
   settings[k] = !settings[k];
   savePrefs();
   syncButtons();
@@ -378,7 +387,8 @@ function syncButtons(): void {
   $('btn-cam').classList.toggle('on', camera.status === 'on');
   ($('opt-motion') as HTMLInputElement).checked = settings.reducedMotion;
   ($('opt-skeleton') as HTMLInputElement).checked = settings.skeleton;
-  ($('opt-rawcam') as HTMLInputElement).checked = settings.rawCam;
+  $('btn-camstyle').textContent = CAM_LABEL[settings.camStyle];
+  $('btn-camstyle').setAttribute('aria-label', `Camera look: ${settings.camStyle}. Click to change.`);
   ($('opt-mirror') as HTMLInputElement).checked = mirror;
   document.body.classList.toggle('yass', settings.yassify);
   canvas.style.cursor = mode === 'draw' ? 'cell' : 'crosshair';
@@ -427,7 +437,7 @@ $('btn-mute').addEventListener('click', toggleMute);
 $('btn-yass').addEventListener('click', toggleYass);
 $('opt-motion').addEventListener('change', () => toggleSetting('reducedMotion'));
 $('opt-skeleton').addEventListener('change', () => toggleSetting('skeleton'));
-$('opt-rawcam').addEventListener('change', () => toggleSetting('rawCam'));
+$('btn-camstyle').addEventListener('click', cycleCamStyle);
 $('opt-mirror').addEventListener('change', () => {
   mirror = !mirror;
   savePrefs();
@@ -500,6 +510,7 @@ window.__sora = {
       particles: renderer.particles.count,
       strings: instrument.strings.length,
       presence: presenceState,
+      camStyle: settings.camStyle,
       personCoverage: +(segmenter.mask?.coverage ?? 0).toFixed(3),
       gesture: gestures.state.kind,
       hands: lastGesture?.hands.length ?? 0,

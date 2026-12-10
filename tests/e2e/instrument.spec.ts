@@ -101,3 +101,16 @@ test('A5: hammering strums keeps voices and particles bounded', async ({ page })
   expect(s.voices).toBeLessThanOrEqual(12);
   expect(s.particles).toBeLessThanOrEqual(180);
 });
+
+test('camera look cycles pixel -> smooth -> plain (button and V key) and persists', async ({ page }) => {
+  await start(page);
+  const btn = page.locator('#btn-camstyle');
+  await expect(btn).toHaveText(/Pixel/);
+  await btn.click();
+  await expect(btn).toHaveText(/Smooth/);
+  await page.keyboard.press('v');
+  await expect(btn).toHaveText(/Plain/);
+  await page.reload();
+  await page.getByRole('button', { name: /start instrument/i }).click();
+  await expect(page.locator('#btn-camstyle')).toHaveText(/Plain/);
+});

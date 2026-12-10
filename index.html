@@ -30,6 +30,7 @@
 
     <nav id="bar" aria-label="Instrument controls">
       <button id="btn-cam" title="Start / stop camera (C)">📷 Wake camera</button>
+      <button id="btn-camstyle" title="Camera look: pixel / smooth / plain (V)">👾 Pixel</button>
       <div class="seg" role="group" aria-label="Pointer mode">
         <button id="btn-play" aria-pressed="true" title="Play mode: drag across strings (P)">♪ Play</button>
         <button id="btn-draw" aria-pressed="false" title="Draw mode: drag to make a string, drag an end to move it (D)">✎ Draw</button>
@@ -43,9 +44,8 @@
         <div class="menu">
           <label><input type="checkbox" id="opt-motion" /> Reduced motion (R)</label>
           <label><input type="checkbox" id="opt-skeleton" /> Hand skeleton (K)</label>
-          <label><input type="checkbox" id="opt-rawcam" /> Plain camera view</label>
           <label><input type="checkbox" id="opt-mirror" checked /> Mirror</label>
-          <p class="fine">Keys 1–9 pluck strings · Shift-drag draws in Play mode · Esc cancels</p>
+          <p class="fine">Keys 1–9 pluck strings · V camera look · Shift-drag draws in Play mode · Esc cancels</p>
         </div>
       </details>
     </nav>
