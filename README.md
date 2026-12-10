@@ -26,7 +26,7 @@ Click **♪ Start instrument**. You can play straight away with the mouse or tra
 | `npm test` | Vitest unit and fixture tests: geometry, transforms, pitch, instrument, gesture fixtures, KS tuning |
 | `npm run smoke` | Playwright smoke test: load → start → one swipe = exactly one pluck, heard and seen |
 | `npm run test:e2e` | All Playwright specs: pointer, privacy, keyboard, bounds and synthetic replay |
-| `npm run test:model` | **Model in the loop:** builds fake-webcam clips from generated hand photos (needs `ffmpeg`), then runs the real MediaPipe model in Chromium |
+| `npm run test:model` | **Model in the loop** (informational in CI: GPU-less runners are too slow): builds fake-webcam clips from generated hand photos (needs `ffmpeg`), then runs the real MediaPipe model in Chromium |
 | `npm run demo:capture -- --seconds 60 [--chrome] [--yass]` | **Real-device capture:** headed browser, real webcam, records `demo/raw/*.webm` and a telemetry log `demo/session-*.json` |
 
 ## How to play
