@@ -68,3 +68,6 @@ body.yass button[aria-pressed='true'] { background: linear-gradient(90deg, #ff8f
   #title h1, .sparkle { animation: none; }
 }
 body:not(.started) nav#bar { display: none; }
+nav#bar > * { flex: none; }
+details#more { display: block; }
+@media (min-width: 760px) { nav#bar { flex-wrap: nowrap; width: max-content; } }

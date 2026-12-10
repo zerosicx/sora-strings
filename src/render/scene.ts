@@ -310,7 +310,7 @@ export class Renderer {
           continue;
         }
         const l = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
-        const k = Math.max(0, Math.min(3, Math.floor((l + BAYER4[(y & 3) * 4 + (x & 3)] * 0.18) * 4)));
+        const k = Math.max(0, Math.min(3, Math.floor((l + BAYER4[(y & 3) * 4 + (x & 3)] * 0.12) * 4)));
         // Edge of the silhouette gets an anime rim light.
         const edge = m && (alphaAt(x - 1, y) === 0 || alphaAt(x + 1, y) === 0 || alphaAt(x, y - 1) === 0 || alphaAt(x, y + 1) === 0);
         const c = edge ? rim : pal[k];
@@ -404,11 +404,11 @@ export class Renderer {
       ctx.globalCompositeOperation = 'lighter';
       trace();
       ctx.strokeStyle = s.colour;
-      ctx.globalAlpha = 0.16 + 0.45 * flash + (editing ? 0.2 : 0);
+      ctx.globalAlpha = 0.1 + 0.4 * flash + (editing ? 0.2 : 0);
       ctx.lineWidth = (yass ? 14 : 9) + 10 * flash;
       ctx.stroke();
       trace();
-      ctx.globalAlpha = 0.35 + 0.5 * flash;
+      ctx.globalAlpha = 0.28 + 0.5 * flash;
       ctx.lineWidth = 3.5 + 2 * flash;
       ctx.stroke();
       // ivory core
@@ -507,8 +507,26 @@ export class Renderer {
     ctx.restore();
   }
 
+  private trail(x: number, y: number): void {
+    if (Math.random() > 0.45) return;
+    this.particles.spawn({
+      x: x + (Math.random() - 0.5) * 10, y: y + (Math.random() - 0.5) * 10,
+      vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40,
+      life: 0.5, max: 0.6, size: Math.random() < 0.3 ? 8 : 3,
+      colour: ['#ffe9a8', '#ffd6f0', '#ffffff'][Math.floor(Math.random() * 3)],
+      shape: Math.random() < 0.3 ? 'star' : 'square', spin: 0,
+    });
+  }
+
   private drawHands(ctx: CanvasRenderingContext2D, v: ViewState): void {
     const T = v.transform;
+    if (v.settings.yassify && !v.settings.reducedMotion) {
+      for (const h of v.hands) {
+        const p = T.toDisplay(h.pinched ? h.pinch : h.tip);
+        this.trail(p.x, p.y);
+      }
+      if (v.pointer) this.trail(v.pointer.x, v.pointer.y);
+    }
     ctx.save();
     for (const h of v.hands) {
       if (v.settings.skeleton && h.landmarks.length >= 21) {
