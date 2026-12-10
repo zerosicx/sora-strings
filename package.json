@@ -1,0 +1,31 @@
+{
+  "name": "sora-strings",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A clean-room browser air harp: pinch strings into the air, strum them with your fingertips.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "smoke": "playwright test tests/e2e/smoke.spec.ts",
+    "vendor": "node scripts/vendor-mediapipe.mjs",
+    "postinstall": "node scripts/vendor-mediapipe.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.12",
+    "jsdom": "31.1.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

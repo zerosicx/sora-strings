@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; connect-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; worker-src 'self' blob:"
+    />
+    <title>sora strings ☁︎ an air harp under the moon</title>
+    <link rel="icon" href="/assets/favicon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Air harp stage. Use the toolbar or keyboard to play."></canvas>
+
+    <div id="title" class="card" role="dialog" aria-labelledby="title-h">
+      <h1 id="title-h"><span class="sparkle">✧</span> sora strings <span class="sparkle">✧</span></h1>
+      <p class="sub">an air harp under the moon</p>
+      <ol class="howto">
+        <li><b>pinch</b> with both hands to stretch a string through the air</li>
+        <li><b>let go</b> to leave it glowing there</li>
+        <li><b>sweep</b> a fingertip through it to pluck ♪</li>
+      </ol>
+      <div class="row">
+        <button id="btn-begin" class="big">♪ Start instrument</button>
+      </div>
+      <p class="fine">Camera is off until you wake it. Video stays on this device &mdash; nothing is recorded, stored or uploaded. No microphone.</p>
+    </div>
+
+    <nav id="bar" aria-label="Instrument controls">
+      <button id="btn-cam" title="Start / stop camera (C)">📷 Wake camera</button>
+      <div class="seg" role="group" aria-label="Pointer mode">
+        <button id="btn-play" aria-pressed="true" title="Play mode: drag across strings (P)">♪ Play</button>
+        <button id="btn-draw" aria-pressed="false" title="Draw mode: drag to make a string, drag an end to move it (D)">✎ Draw</button>
+      </div>
+      <button id="btn-undo" title="Undo last string (Z)">↶ Undo</button>
+      <button id="btn-clear" title="Clear all strings (X)">✕ Clear</button>
+      <button id="btn-mute" aria-pressed="false" title="Mute (M)">🔊</button>
+      <button id="btn-yass" aria-pressed="false" title="Yassify (Y)">💅 Yassify</button>
+      <details id="more">
+        <summary title="More options">⋯</summary>
+        <div class="menu">
+          <label><input type="checkbox" id="opt-motion" /> Reduced motion (R)</label>
+          <label><input type="checkbox" id="opt-skeleton" /> Hand skeleton (K)</label>
+          <label><input type="checkbox" id="opt-rawcam" /> Plain camera view</label>
+          <label><input type="checkbox" id="opt-mirror" checked /> Mirror</label>
+          <p class="fine">Keys 1–9 pluck strings · Shift-drag draws in Play mode · Esc cancels</p>
+        </div>
+      </details>
+    </nav>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
