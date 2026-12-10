@@ -3,7 +3,7 @@
 // records the page to demo/raw/*.webm and logs tracking telemetry once every 250 ms to demo/session-*.json.
 //
 //   npm run build && npm run preview   (in another terminal)
-//   node scripts/capture-demo.mjs --seconds 60 [--yass]
+//   node scripts/capture-demo.mjs --seconds 60 [--yass] [--chrome]
 //
 // The JSON log is what tells you whether real hands were tracked: look at framesWithHands,
 // commits and plucks. Video frames are only written when YOU run this script.
@@ -18,8 +18,11 @@ const url = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://l
 const outDir = 'demo';
 mkdirSync(join(outDir, 'raw'), { recursive: true });
 
+// --chrome uses the installed Google Chrome (which usually already holds macOS camera permission)
+// with a throwaway profile; default is Playwright's bundled Chromium.
 const browser = await chromium.launch({
   headless: false,
+  ...(args.includes('--chrome') ? { channel: 'chrome' } : {}),
   args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
 });
 const context = await browser.newContext({

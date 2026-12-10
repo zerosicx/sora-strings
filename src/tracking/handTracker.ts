@@ -1,6 +1,7 @@
 // MediaPipe Hand Landmarker (VIDEO mode, two hands), loaded from same-origin files only.
 import type { HandLandmarker as HL } from '@mediapipe/tasks-vision';
 import type { HandFrame } from '../input/gestures';
+import { MP_BASE, loadFileset } from './fileset';
 
 export class HandTracker {
   private landmarker: HL | null = null;
@@ -13,6 +14,14 @@ export class HandTracker {
   delegate: 'GPU' | 'CPU' | '' = '';
   inferMs: number[] = [];
 
+  private runTimes: number[] = [];
+  /** Inferences per second over the last ~2 s. */
+  rate(): number {
+    const now = performance.now();
+    this.runTimes = this.runTimes.filter((t) => now - t < 2000);
+    return this.runTimes.length / 2;
+  }
+
   get ready(): boolean {
     return !!this.landmarker;
   }
@@ -20,12 +29,10 @@ export class HandTracker {
   load(): Promise<void> {
     if (this.loading) return this.loading;
     this.loading = (async () => {
-      const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
-      const base = `${import.meta.env.BASE_URL}mediapipe/`;
-      const fileset = await FilesetResolver.forVisionTasks(`${base}wasm`);
+      const { mp, fs } = await loadFileset();
       const make = (delegate: 'GPU' | 'CPU') =>
-        HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate },
+        mp.HandLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: `${MP_BASE}hand_landmarker.task`, delegate },
           runningMode: 'VIDEO',
           numHands: 2,
           minHandDetectionConfidence: 0.6,
@@ -63,6 +70,7 @@ export class HandTracker {
       if (this.inferMs.length > 120) this.inferMs.shift();
       this.lastTs = ts;
       this.lastRun = nowMs;
+      this.runTimes.push(performance.now());
       return {
         t: nowMs,
         hands: res.landmarks.map((lm, i) => ({

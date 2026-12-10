@@ -90,6 +90,14 @@ export class GestureEngine {
   private hands: HandInternal[] = [];
   private nextHandId = 1;
   private lastFrameT: number | null = null;
+  /** EMA of the inter-frame interval, so slow trackers aren't treated as permanently stale. */
+  private frameEma: number | null = null;
+
+  /** Stale threshold: max(staleMs, 3 x typical frame interval), capped at 600 ms. */
+  get staleThreshold(): number {
+    const ema = this.frameEma ?? 0;
+    return Math.min(600, Math.max(this.opts.staleMs, ema * 3));
+  }
 
   constructor(
     private instrument: Instrument,
@@ -119,7 +127,12 @@ export class GestureEngine {
     const aspect = this.instrument.aspect;
 
     // Stale or out-of-order frame -> treat as total tracking loss first.
-    if (this.lastFrameT !== null && (t - this.lastFrameT > this.opts.staleMs || t <= this.lastFrameT)) {
+    const stale = this.staleThreshold;
+    if (this.lastFrameT !== null && t > this.lastFrameT && t - this.lastFrameT <= 600) {
+      const dt = t - this.lastFrameT;
+      this.frameEma = this.frameEma === null ? dt : this.frameEma * 0.9 + dt * 0.1;
+    }
+    if (this.lastFrameT !== null && (t - this.lastFrameT > stale || t <= this.lastFrameT)) {
       this.cancelActive(t, events);
       for (const h of this.hands) this.instrument.dropFinger(`h${h.id}`);
       this.hands = [];
@@ -176,7 +189,7 @@ export class GestureEngine {
       }
       samples.push({ fingerId: `h${h.id}`, p: h.tip });
     }
-    const plucks = this.instrument.updateFingers(samples, t);
+    const plucks = this.instrument.updateFingers(samples, t, stale);
     return { plucks, events, state: this.state, hands: this.hands };
   }
 

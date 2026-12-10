@@ -9,6 +9,7 @@ import { GestureEngine, type GestureEvent, type HandFrame } from './input/gestur
 import { type Presence, PresenceDetector } from './presence';
 import { Renderer, type Settings, type ViewState } from './render/scene';
 import { HandTracker } from './tracking/handTracker';
+import { Segmenter } from './tracking/segmenter';
 
 // ---------- state ----------
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,6 +19,7 @@ const audio = new AudioEngine();
 const camera = new Camera();
 const tracker = new HandTracker();
 const presence = new PresenceDetector();
+const segmenter = new Segmenter();
 
 const PREFS_KEY = 'sora-strings:prefs';
 const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -49,6 +51,7 @@ let presenceState: Presence = 'empty';
 let started = false;
 let lastGesture: ReturnType<GestureEngine['process']> | null = null;
 let replaying = false;
+const debug = { forceSegment: new URLSearchParams(location.search).has('seg') };
 
 // A small sample harp so there is something to strum immediately (pointer works without a camera).
 function seedHarp(): void {
@@ -113,6 +116,7 @@ function view(): ViewState {
     hands: lastGesture?.hands ?? [],
     presence: camera.status === 'on' || replaying ? presenceState : started ? 'approaching' : 'empty',
     video: camera.ready ? camera.video : null,
+    mask: camera.ready && segmenter.ready ? segmenter.mask : null,
     settings,
     pointer: pointerDisplay,
     mode,
@@ -147,12 +151,20 @@ function onCameraFrame(now: number): void {
   if (replaying) return;
   let frame: HandFrame | null = null;
   if (tracker.ready) frame = tracker.detect(camera.video, now);
+  // The person mask is cheap (~250 KB model) but optional: run it on alternate frames, and skip it
+  // entirely when hand inference is already slow on this device.
+  const avgInfer = tracker.inferMs.length ? tracker.inferMs[tracker.inferMs.length - 1] : 0;
+  if (segmenter.ready && !settings.rawCam && presenceTick % 2 === 1 && (avgInfer < 25 || debug.forceSegment)) segmenter.run(camera.video, now);
   if (frame) {
     lastGesture = gestures.process(frame);
     handleGestureEvents(lastGesture.events);
     handlePlucks(lastGesture.plucks);
   }
-  if (presenceTick++ % 2 === 0) presenceState = presence.update(camera.video, lastGesture?.hands.length ?? 0, now);
+  if (presenceTick++ % 2 === 0) {
+    const prev = presenceState;
+    presenceState = presence.update(camera.video, lastGesture?.hands.length ?? 0, now, segmenter.mask?.coverage);
+    if (prev === 'empty' && presenceState !== 'empty') renderer.greet(now);
+  }
 }
 
 async function startCamera(): Promise<void> {
@@ -174,6 +186,8 @@ async function startCamera(): Promise<void> {
   } catch {
     setStatus(`Hand tracker failed: ${tracker.error}`);
   }
+  // The person mask is a visual nicety: if it fails, the instrument still works.
+  segmenter.load().catch(() => undefined);
 }
 
 function stopCamera(): void {
@@ -464,14 +478,17 @@ window.__sora = {
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
     return {
       latency: audio.latencyStats(),
-      inferMsAvg: avg(tracker.inferMs),
+      inferMsAvg: avg(tracker.inferMs.slice(-30)),
+      inferHz: tracker.rate(),
       renderMsAvg: avg(renderer.frameMs),
       voices: audio.activeVoices,
       particles: renderer.particles.count,
       strings: instrument.strings.length,
       presence: presenceState,
+      personCoverage: +(segmenter.mask?.coverage ?? 0).toFixed(3),
       gesture: gestures.state.kind,
       hands: lastGesture?.hands.length ?? 0,
+      handDetail: (lastGesture?.hands ?? []).map((h) => ({ id: h.id, gap: +h.gap.toFixed(3), pinched: h.pinched, tip: { x: +h.tip.x.toFixed(3), y: +h.tip.y.toFixed(3) } })),
       delegate: tracker.delegate,
     };
   },

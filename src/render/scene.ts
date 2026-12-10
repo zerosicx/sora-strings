@@ -4,6 +4,7 @@ import { colourForMidi, midiName } from '../core/pitch';
 import type { ViewTransform } from '../core/transform';
 import type { TrackedHand } from '../input/gestures';
 import type { Presence } from '../presence';
+import type { PersonMask } from '../tracking/segmenter';
 import { ParticlePool, drawParticles } from './particles';
 
 export interface Settings {
@@ -22,6 +23,7 @@ export interface ViewState {
   hands: TrackedHand[];
   presence: Presence;
   video: HTMLVideoElement | null;
+  mask: PersonMask | null;
   settings: Settings;
   pointer: Vec2 | null; // display px
   mode: 'play' | 'draw';
@@ -49,6 +51,9 @@ const LIGHTS = [
 
 const PRAISE = ['slay ✧', 'iconic!!', 'serving harmonies', 'mother is mothering', 'ate that', 'main character energy', 'so pretty', 'the vibes ♡', 'gorgeous', 'yesss ✧'];
 const CUTE = ['♪', '♫', '✧', '♡', '☆'];
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
+const GREETINGS = ['ooh! a performer approaches ✧', 'welcome to the rooftop ♪', 'hi hi! come play~', 'the moon was waiting for you ☾'];
 
 const DUO_NORMAL: [number, number, number][] = [[24, 16, 52], [72, 56, 140], [160, 140, 230], [236, 214, 255]];
 const DUO_YASS: [number, number, number][] = [[52, 10, 48], [170, 50, 130], [255, 140, 200], [255, 236, 190]];
@@ -99,6 +104,23 @@ export class Renderer {
     this.canvas.height = Math.round(this.h * this.dpr);
     this.canvas.style.width = `${this.w}px`;
     this.canvas.style.height = `${this.h}px`;
+  }
+
+  private greetUntil = 0;
+  private greeting = '';
+  /** Someone just walked into frame: little celebration. */
+  greet(now = performance.now()): void {
+    this.greeting = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+    this.greetUntil = now + 3200;
+    this.cheerUntil = now + 1400;
+    this.bounce = 1;
+    for (let i = 0; i < 24; i++) {
+      this.particles.spawn({
+        x: this.w - 90, y: this.h - 120, vx: (Math.random() - 0.5) * 420, vy: -150 - Math.random() * 300,
+        life: 0.6 + Math.random() * 0.6, max: 1.2, size: 9 + Math.random() * 5,
+        colour: ['#ffd6f0', '#ffe9a8', '#b8a2ff', '#7ef0ff'][i % 4], shape: i % 2 ? 'star' : 'heart', spin: 0,
+      });
+    }
   }
 
   say(text: string, now = performance.now()): void {
@@ -255,34 +277,63 @@ export class Renderer {
     if (v.settings.rawCam) {
       ctx.globalAlpha = 0.92;
       ctx.drawImage(vid, 0, 0, fr.w, fr.h);
-    } else {
-      // Pixelated pastel duotone "spirit" of the performer, screened over the scene.
-      const cw = 192;
-      const ch = Math.round((cw * vid.videoHeight) / vid.videoWidth);
-      if (this.camSmall.width !== cw || this.camSmall.height !== ch) {
-        this.camSmall.width = cw;
-        this.camSmall.height = ch;
-      }
-      this.camCtx.drawImage(vid, 0, 0, cw, ch);
-      const img = this.camCtx.getImageData(0, 0, cw, ch);
-      const d = img.data;
-      const pal = v.settings.yassify ? DUO_YASS : DUO_NORMAL;
-      for (let i = 0; i < d.length; i += 4) {
+      ctx.restore();
+      return;
+    }
+    // Pixel-art "spirit" of the performer: tiny, posterised, palette-mapped.
+    const cw = 160;
+    const ch = Math.round((cw * vid.videoHeight) / vid.videoWidth);
+    if (this.camSmall.width !== cw || this.camSmall.height !== ch) {
+      this.camSmall.width = cw;
+      this.camSmall.height = ch;
+    }
+    this.camCtx.clearRect(0, 0, cw, ch);
+    this.camCtx.drawImage(vid, 0, 0, cw, ch);
+    const img = this.camCtx.getImageData(0, 0, cw, ch);
+    const d = img.data;
+    const pal = v.settings.yassify ? DUO_YASS : DUO_NORMAL;
+    const rim = v.settings.yassify ? [255, 200, 120] : [140, 240, 255];
+    const m = v.mask;
+    const alphaAt = (x: number, y: number): number => {
+      if (!m) return 1;
+      const mx = Math.min(m.w - 1, Math.max(0, Math.floor((x / cw) * m.w)));
+      const my = Math.min(m.h - 1, Math.max(0, Math.floor((y / ch) * m.h)));
+      const c = m.data[my * m.w + mx];
+      return Math.max(0, Math.min(1, (c - 0.35) / 0.3));
+    };
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const i = (y * cw + x) * 4;
+        const a = alphaAt(x, y);
+        if (a <= 0) {
+          d[i + 3] = 0;
+          continue;
+        }
         const l = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
-        // ordered-dither-ish posterize to 4 tones
-        const px = (i / 4) % cw;
-        const py = Math.floor(i / 4 / cw);
-        const bayer = ((px & 1) ^ (py & 1)) * 0.08 - 0.04;
-        const k = Math.max(0, Math.min(3, Math.floor((l + bayer) * 4)));
-        const c = pal[k];
+        const k = Math.max(0, Math.min(3, Math.floor((l + BAYER4[(y & 3) * 4 + (x & 3)] * 0.18) * 4)));
+        // Edge of the silhouette gets an anime rim light.
+        const edge = m && (alphaAt(x - 1, y) === 0 || alphaAt(x + 1, y) === 0 || alphaAt(x, y - 1) === 0 || alphaAt(x, y + 1) === 0);
+        const c = edge ? rim : pal[k];
         d[i] = c[0];
         d[i + 1] = c[1];
         d[i + 2] = c[2];
+        d[i + 3] = Math.round(255 * (edge ? 1 : a));
       }
-      this.camCtx.putImageData(img, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+    }
+    this.camCtx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (m) {
+      // Soft glow behind the spirit, then the crisp pixel figure.
+      ctx.globalAlpha = 0.35 * this.wake;
+      ctx.filter = 'blur(10px)';
+      ctx.drawImage(this.camSmall, 0, 0, fr.w, fr.h);
+      ctx.filter = 'none';
+      ctx.globalAlpha = 0.25 + 0.65 * this.wake;
+      ctx.drawImage(this.camSmall, 0, 0, fr.w, fr.h);
+    } else {
+      // No person mask (segmenter not ready / too slow): a faint screened echo of the camera.
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.25 + 0.5 * this.wake;
+      ctx.globalAlpha = 0.12 + 0.22 * this.wake;
       ctx.drawImage(this.camSmall, 0, 0, fr.w, fr.h);
     }
     ctx.restore();
@@ -551,7 +602,12 @@ export class Renderer {
       ctx.fillText('Z', x + size * 0.85 + k * 10, y + size * 0.05 - k * 16);
     }
     // speech bubble
-    const text = this.combo >= 4 && now - this.lastPluckT < 1400 ? `${this.combo} note combo! ${v.settings.yassify ? '💅' : '✧'}` : v.hint;
+    const text =
+      this.combo >= 4 && now - this.lastPluckT < 1400
+        ? `${this.combo} note combo! ${v.settings.yassify ? '💅' : '✧'}`
+        : now < this.greetUntil
+          ? this.greeting
+          : v.hint;
     if (text) this.drawBubble(ctx, text, x + size * 0.5, y + 4, now);
     ctx.restore();
   }

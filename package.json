@@ -15,7 +15,9 @@
     "test:e2e": "playwright test",
     "smoke": "playwright test tests/e2e/smoke.spec.ts",
     "vendor": "node scripts/vendor-mediapipe.mjs",
-    "postinstall": "node scripts/vendor-mediapipe.mjs"
+    "postinstall": "node scripts/vendor-mediapipe.mjs",
+    "test:model": "bash scripts/make-camera-fixtures.sh && playwright test tests/e2e/model-pinch.spec.ts tests/e2e/model-sweep.spec.ts",
+    "demo:capture": "node scripts/capture-demo.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.3.0"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_FIXTURES, endpointEdit, orderedStrum } from '../../src/fixtures/synthetic';
+import { ALL_FIXTURES, endpointEdit, orderedStrum, reacquireNoPhantom } from '../../src/fixtures/synthetic';
 import { replayFixture } from '../../src/fixtures/replay';
 
 describe('synthetic replay fixtures (A3, A4)', () => {
@@ -51,5 +51,18 @@ describe('stress bounds (A5)', () => {
     expect(total).toBeGreaterThan(1500);
     expect(r.instrument.strings.length).toBeLessThanOrEqual(12);
     expect(r.instrument.activeFingers().length).toBeLessThanOrEqual(2); // the fixture's own hand + 'x'
+  });
+});
+
+describe('slow tracker (adaptive staleness)', () => {
+  const retime = (fx: ReturnType<typeof orderedStrum>, ms: number) => ({ ...fx, frames: fx.frames.map((f, i) => ({ ...f, t: 1000 + i * ms })) });
+  it('a 5 Hz tracker still strums (frames are not all treated as stale)', () => {
+    const r = replayFixture(retime(orderedStrum(), 200));
+    expect(r.plucks.map((p) => p.stringId)).toEqual([2, 3, 1]);
+  });
+  it('a long dropout is still stale: reacquired far side gives no phantom note', () => {
+    const fx = reacquireNoPhantom();
+    const r = replayFixture({ ...fx, frames: fx.frames.map((f, i) => ({ ...f, t: i < 4 ? 1000 + i * 200 : 3000 + i * 200 })) });
+    expect(r.plucks).toHaveLength(0);
   });
 });

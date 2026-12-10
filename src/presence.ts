@@ -19,7 +19,11 @@ export class PresenceDetector {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
   }
 
-  update(video: HTMLVideoElement, handsVisible: number, now: number): Presence {
+  /** Last person-mask coverage (0..1) if a segmenter is running. */
+  coverage = 0;
+  private lastPerson = -Infinity;
+
+  update(video: HTMLVideoElement, handsVisible: number, now: number, personCoverage?: number): Presence {
     this.ctx.drawImage(video, 0, 0, this.W, this.H);
     const d = this.ctx.getImageData(0, 0, this.W, this.H).data;
     const cur = new Float32Array(this.W * this.H);
@@ -33,10 +37,14 @@ export class PresenceDetector {
     this.energy = this.energy * 0.8 + e * 0.2;
     if (this.energy > 0.018) this.lastMotion = now;
     if (handsVisible > 0) this.lastHands = now;
+    if (personCoverage !== undefined) {
+      this.coverage = personCoverage;
+      if (personCoverage > 0.04) this.lastPerson = now;
+    }
 
     if (now - this.lastHands < 1500) this.state = 'performing';
-    else if (now - this.lastMotion < 2500) this.state = 'approaching';
-    else if (now - this.lastMotion > 6000) this.state = 'empty';
+    else if (now - this.lastPerson < 1500 || now - this.lastMotion < 2500) this.state = 'approaching';
+    else if (now - this.lastMotion > 6000 && now - this.lastPerson > 3000) this.state = 'empty';
     return this.state;
   }
 
@@ -46,5 +54,7 @@ export class PresenceDetector {
     this.state = 'empty';
     this.lastMotion = -Infinity;
     this.lastHands = -Infinity;
+    this.lastPerson = -Infinity;
+    this.coverage = 0;
   }
 }
