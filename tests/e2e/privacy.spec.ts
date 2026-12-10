@@ -33,5 +33,5 @@ test('A6: camera is off until clicked, never requests audio, no off-origin or po
   expect((calls[0] as MediaStreamConstraints).audio).toBe(false);
   // Denied permission: graceful message, pointer instrument still works.
   await expect(page.getByRole('status')).toContainText(/denied/i);
-  expect(requests.every((u) => new URL(u).origin === 'http://localhost:4173')).toBe(true);
+  expect(requests.every((u) => new URL(u).origin === 'http://localhost:4174')).toBe(true);
 });

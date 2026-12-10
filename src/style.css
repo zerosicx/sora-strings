@@ -71,3 +71,11 @@ body:not(.started) nav#bar { display: none; }
 nav#bar > * { flex: none; }
 details#more { display: block; }
 @media (min-width: 760px) { nav#bar { flex-wrap: nowrap; width: max-content; } }
+#sound-pill {
+  position: fixed; left: 50%; top: 78px; transform: translateX(-50%);
+  background: var(--butter); font-size: 15px; padding: 9px 16px;
+  animation: nudge 1.2s steps(2) infinite;
+}
+#sound-pill[hidden] { display: none; }
+@keyframes nudge { 50% { transform: translateX(-50%) translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { #sound-pill { animation: none; } }

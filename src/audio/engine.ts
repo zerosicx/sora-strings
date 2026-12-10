@@ -71,7 +71,9 @@ export class AudioEngine {
       // Pre-render the playable range during idle time so the first pluck is instant.
       queueMicrotask(() => this.prewarm());
     }
-    if (this.ctx.state !== 'running') await this.ctx.resume();
+    // resume() stays pending forever if the browser hasn't seen a user gesture yet;
+    // never let callers hang on it. A later gesture calls start() again.
+    if (this.ctx.state !== 'running') await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 250))]);
   }
 
   private prewarm(): void {

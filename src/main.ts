@@ -89,6 +89,7 @@ const noteName = (m: number) => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G'
 function hint(): string {
   if (!started) return '';
   if (replaying) return 'replaying a synthetic trace ✧';
+  if (!audio.started) return 'psst… tap anywhere so I can sing ♪';
   if (camera.status === 'on' && !tracker.ready) return tracker.error ? 'hand tracker failed to load :(' : 'waking up the hand tracker…';
   if (camera.status === 'on') {
     if (presenceState === 'empty') return 'zzz… come play with me~';
@@ -395,9 +396,26 @@ async function begin(): Promise<void> {
   }
   audio.muted = settings.muted;
   audio.yassify = settings.yassify;
-  if (!audio.started) setStatus('Audio is suspended by the browser — click anywhere to enable sound.');
+  syncSoundPill();
   renderer.say('hi hi! drag across my strings ♪');
 }
+
+// Browsers only allow audio after a real user gesture (hand gestures in the camera don't count).
+// Unlock on ANY click / key / touch anywhere, and show a pill while sound is still asleep.
+function unlockAudio(): void {
+  if (!started || audio.started) return;
+  audio.start().then(() => {
+    audio.muted = settings.muted;
+    audio.yassify = settings.yassify;
+    syncSoundPill();
+  });
+}
+for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, unlockAudio, { capture: true });
+function syncSoundPill(): void {
+  $('sound-pill').hidden = !started || audio.started;
+}
+setInterval(syncSoundPill, 500);
+$('sound-pill').addEventListener('click', unlockAudio);
 
 $('btn-begin').addEventListener('click', begin);
 $('btn-cam').addEventListener('click', () => (camera.status === 'on' ? stopCamera() : startCamera()));
@@ -414,9 +432,6 @@ $('opt-mirror').addEventListener('change', () => {
   mirror = !mirror;
   savePrefs();
   updateTransform();
-});
-canvas.addEventListener('pointerdown', () => {
-  if (started && audio.state === 'suspended') audio.start().then(() => setStatus(''));
 });
 syncButtons();
 
